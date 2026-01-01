@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Integrated Pathophysiology and Pharmacology</title>
+    <style>
+        :root {
+            --primary: #00bcd4;
+            --primary-dark: #008ba3;
+            --secondary: #ff4081;
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --text-muted: #a0a0a0;
+            --correct: #00e676;
+            --incorrect: #ff1744;
+            --border-radius: 16px;
+            --shadow: 0 8px 16px rgba(0,0,0,0.4);
+            --font-main: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f5f7fa;
+            --card-bg: #ffffff;
+            --text-color: #2c3e50;
+            --text-muted: #7f8c8d;
+            --shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow-x: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* --- Canvas Backgrounds --- */
+        #waveCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.15;
+            pointer-events: none;
+        }
+
+        #confettiCanvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* --- Header & Shaking Title --- */
+        header {
+            padding: 1.2rem;
+            text-align: center;
+            background: rgba(30, 30, 30, 0.9);
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            z-index: 10;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .rgb-title {
+            font-size: 1.4rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            background: linear-gradient(90deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3, #ff0000);
+            background-size: 400%;
+            -webkit-background-clip: text;
+            color: transparent;
+            animation: rainbow 3s linear infinite, shake 0.5s cubic-bezier(.36,.07,.19,.97) infinite;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        @keyframes rainbow {
+            0% { background-position: 0%; }
+            100% { background-position: 400%; }
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-2px, 0, 0); }
+            40%, 60% { transform: translate3d(2px, 0, 0); }
+        }
+
+        /* --- Main Layout --- */
+        main {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .screen {
+            width: 100%;
+            max-width: 750px;
+            display: none;
+            animation: fadeIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .screen.active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Components --- */
+        .card {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: var(--border-radius);
+            box-shadow: var(--shadow);
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        h1, h2 { margin-bottom: 1.5rem; color: var(--primary); }
+
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin: 0.5rem;
+            box-shadow: 0 4px 10px rgba(0, 188, 212, 0.3);
+            width: 100%;
+            max-width: 320px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 188, 212, 0.5); }
+        .btn:active { transform: scale(0.96); }
+        .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); box-shadow: none; }
+        .btn-danger { background: var(--secondary); box-shadow: 0 4px 10px rgba(255, 64, 129, 0.3); }
+
+        /* --- Setup Screen --- */
+        .settings-grid {
+            display: grid;
+            gap: 1.5rem;
+            text-align: left;
+            margin-bottom: 2rem;
+        }
+
+        label { display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--text-color); font-size: 0.95rem; }
+        
+        select, input[type="number"] {
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--text-muted);
+            background: var(--bg-color);
+            color: var(--text-color);
+            width: 140px;
+            font-size: 1rem;
+        }
+
+        .theme-picker { display: flex; gap: 12px; margin-top: 15px; justify-content: center; }
+        .theme-dot { 
+            width: 36px; height: 36px; border-radius: 50%; cursor: pointer; 
+            border: 3px solid transparent; transition: transform 0.2s; 
+        }
+        .theme-dot:hover { transform: scale(1.1); }
+        .theme-dot.selected { border-color: #fff; transform: scale(1.2); box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+
+        /* --- Quiz Screen --- */
+        .progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            width: 0%;
+            transition: width 0.4s ease-out;
+            box-shadow: 0 0 10px var(--primary);
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        .question-text {
+            font-size: 1.25rem;
+            margin-bottom: 2.5rem;
+            line-height: 1.6;
+            text-align: left;
+            font-weight: 500;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .option-btn {
+            background: rgba(255,255,255,0.03);
+            border: 2px solid rgba(255,255,255,0.1);
+            color: var(--text-color);
+            padding: 1.2rem;
+            border-radius: 12px;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            font-size: 1rem;
+            font-weight: 500;
+        }
+
+        .option-btn:hover { background: rgba(255,255,255,0.08); transform: translateX(5px); }
+        
+        .option-btn.correct { border-color: var(--correct); background: rgba(0, 230, 118, 0.15); color: var(--correct); }
+        .option-btn.incorrect { border-color: var(--incorrect); background: rgba(255, 23, 68, 0.15); color: var(--incorrect); }
+        
+        .option-btn.disabled { pointer-events: none; opacity: 0.6; }
+
+        .quiz-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2.5rem;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 1.5rem;
+        }
+
+        .flag-btn { 
+            background: none; border: none; color: var(--text-muted); cursor: pointer; 
+            font-size: 2rem; transition: color 0.3s, transform 0.2s; 
+        }
+        .flag-btn:hover { color: #ffc107; transform: rotate(15deg) scale(1.1); }
+        .flag-btn.flagged { color: #ffc107; animation: pop 0.3s; }
+
+        @keyframes pop { 50% { transform: scale(1.3); } }
+
+        /* --- Rationale Box --- */
+        .rationale-box {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: rgba(0, 188, 212, 0.08);
+            border-left: 5px solid var(--primary);
+            border-radius: 8px;
+            text-align: left;
+            display: none;
+            animation: slideDown 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .rationale-box strong { display: block; margin-bottom: 0.5rem; color: var(--primary); text-transform: uppercase; font-size: 0.85rem; }
+
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Results Screen --- */
+        .score-circle {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            border: 10px solid var(--primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            font-weight: 800;
+            margin: 0 auto 2rem auto;
+            position: relative;
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .score-label { position: absolute; bottom: 35px; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2.5rem;
+            text-align: center;
+        }
+
+        /* --- Review Screen --- */
+        .review-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            border-left: 5px solid var(--text-muted);
+        }
+        .review-item.correct { border-left-color: var(--correct); }
+        .review-item.incorrect { border-left-color: var(--incorrect); }
+
+        /* --- Responsive Tweaks --- */
+        @media (max-width: 600px) {
+            .card { padding: 1.5rem 1rem; }
+            .score-circle { width: 120px; height: 120px; font-size: 2.2rem; }
+            h1 { font-size: 1.5rem; }
+            .btn { width: 100%; max-width: none; margin: 0.5rem 0; }
+            .question-text { font-size: 1.1rem; }
+            .rgb-title { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <!-- Canvas Backgrounds -->
+    <canvas id="waveCanvas"></canvas>
+    <canvas id="confettiCanvas"></canvas>
+
+    <header>
+        <div class="rgb-title">Integrated Pathophysiology and Pharmacology</div>
+    </header>
+
+    <main>
+        <!-- SETUP SCREEN -->
+        <section id="setupScreen" class="screen active">
+            <div class="card">
+                <h2>Exam Configuration</h2>
+                
+                <div class="settings-grid">
+                    <label>
+                        Number of Questions
+                        <select id="questionCount">
+                            <option value="10">10 Quick</option>
+                            <option value="50">50 Standard</option>
+                            <option value="100">100 Long</option>
+                            <option value="all">All Available (302)</option>
+                        </select>
+                    </label>
+                    <label>
+                        Mode
+                        <select id="quizMode">
+                            <option value="test">Test Mode (Review at End)</option>
+                            <option value="study">Study Mode (Instant Feedback)</option>
+                        </select>
+                    </label>
+                    <label>
+                        Shuffle Questions
+                        <input type="checkbox" id="shuffleCheck" checked>
+                    </label>
+                    <label>
+                        Shuffle Answers
+                        <input type="checkbox" id="shuffleAnsCheck" checked>
+                    </label>
+                    <label>
+                        Sound Effects
+                        <input type="checkbox" id="soundCheck" checked>
+                    </label>
+                    
+                    <div style="grid-column: 1 / -1;">
+                        <label style="justify-content: center; margin-bottom: 10px;">Interface Theme</label>
+                        <div class="theme-picker">
+                            <div class="theme-dot selected" style="background: #00bcd4;" onclick="setTheme('#00bcd4', this, '#008ba3')"></div>
+                            <div class="theme-dot" style="background: #4caf50;" onclick="setTheme('#4caf50', this, '#388e3c')"></div>
+                            <div class="theme-dot" style="background: #9c27b0;" onclick="setTheme('#9c27b0', this, '#7b1fa2')"></div>
+                            <div class="theme-dot" style="background: #ff5722;" onclick="setTheme('#ff5722', this, '#e64a19')"></div>
+                            <div class="theme-dot" style="background: #e91e63;" onclick="setTheme('#e91e63', this, '#c2185b')"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn" onclick="startQuiz()">Start Simulation</button>
+            </div>
+        </section>
+
+        <!-- QUIZ SCREEN -->
+        <section id="quizScreen" class="screen">
+            <div class="card">
+                <div class="progress-bar-container">
+                    <div id="progressBar" class="progress-bar"></div>
+                </div>
+                <div class="stats-bar">
+                    <span id="qCount">Question 1/10</span>
+                    <span id="timerDisplay">00:00</span>
+                </div>
+
+                <div id="questionText" class="question-text">Initializing...</div>
+                
+                <div id="optionsGrid" class="options-grid">
+                    <!-- Options injected here -->
+                </div>
+
+                <div id="rationaleBox" class="rationale-box">
+                    <strong>🧠 Rationale</strong>
+                    <span id="rationaleText"></span>
+                </div>
+
+                <div class="quiz-controls">
+                    <button class="flag-btn" id="flagBtn" onclick="toggleFlag()" title="Flag for review">🚩</button>
+                    <button class="btn" id="nextBtn" onclick="nextQuestion()" disabled>Next Question</button>
+                </div>
+                
+                <button class="btn btn-outline" style="margin-top:1.5rem; width: auto; font-size: 0.8rem;" onclick="endQuiz()">End Test Early</button>
+            </div>
+        </section>
+
+        <!-- RESULTS SCREEN -->
+        <section id="resultsScreen" class="screen">
+            <div class="card">
+                <h2>Performance Report</h2>
+                
+                <div class="score-circle">
+                    <span id="finalScore">0%</span>
+                    <span class="score-label">Accuracy</span>
+                </div>
+
+                <div class="stats-grid">
+                    <div>
+                        <strong style="font-size: 1.8rem; color: var(--correct);" id="correctCount">0</strong>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Correct</div>
+                    </div>
+                    <div>
+                        <strong style="font-size: 1.8rem; color: var(--incorrect);" id="incorrectCount">0</strong>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Incorrect</div>
+                    </div>
+                    <div>
+                        <strong style="font-size: 1.8rem; color: #ffc107;" id="flaggedCount">0</strong>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Flagged</div>
+                    </div>
+                    <div>
+                        <strong style="font-size: 1.8rem; color: var(--text-color);" id="timeTaken">00:00</strong>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Time</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 15px;">
+                    <button class="btn" onclick="showReview()">Detailed Review</button>
+                    <button class="btn btn-outline" onclick="resetQuiz()">New Exam</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- REVIEW SCREEN -->
+        <section id="reviewScreen" class="screen">
+            <div class="card">
+                <h2>Question Review</h2>
+                <div style="margin-bottom: 1.5rem; text-align: left;">
+                    <label style="color: var(--text-muted); font-weight: 400;">Filter Results:
+                        <select id="reviewFilter" onchange="renderReviewList()" style="width: 170px; float: right;">
+                            <option value="all">Show All</option>
+                            <option value="incorrect">Incorrect Only</option>
+                            <option value="flagged">Flagged Only</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="reviewList" style="text-align: left; max-height: 60vh; overflow-y: auto; padding-right: 5px;">
+                    <!-- Review items injected here -->
+                </div>
+                <button class="btn btn-outline" onclick="switchScreen('resultsScreen')">Back to Results</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /* 
+        ========================================
+        FULL DATA: INTEGRATED PATHOPHYSIOLOGY & PHARMACOLOGY MCQ BANK
+        (All questions extracted from provided text)
+        ========================================
+        */
+        const RAW_DATA = [
+            {q: "Pathophysiology is best defined as:", o: ["The study of normal body functions", "The study of abnormal changes in body functions due to disease", "The study of drug effects on the body", "The study of microscopic tissue changes"], a: 1, r: "Pathophysiology is the study of the disordered physiological processes that cause, result from, or are otherwise associated with a disease or injury."},
+            {q: "The term 'etiology' refers to:", o: ["The development and progression of a disease", "The cause or origin of a disease", "The observable signs of a disease", "The structural changes in tissues"], a: 1, r: "Etiology is the study of causation or origination."},
+            {q: "An example of an inherited etiology is:", o: ["Tuberculosis", "Sickle cell anemia", "Lead poisoning", "Alzheimerʼs disease"], a: 1, r: "Sickle cell anemia is a genetic disorder passed from parents to offspring."},
+            {q: "Pathogenesis refers to:", o: ["The cause of a disease", "The biological mechanism of disease development", "The signs and symptoms of a disease", "The outcome of a disease"], a: 1, r: "Pathogenesis describes the step-by-step development of a disease."},
+            {q: "The natural history of a disease describes:", o: ["Only the clinical stage", "The course of disease without medical intervention", "The treatment phases", "The morphological changes"], a: 1, r: "Natural history is the progression of a disease in an individual without treatment."},
+            {q: "Signs of a disease are:", o: ["Subjective complaints reported by the patient", "Observable and measurable by a healthcare provider", "Only detectable by lab tests", "The same as symptoms"], a: 1, r: "Signs are objective findings (e.g., rash, fever) detected by the provider."},
+            {q: "Symptoms are best described as:", o: ["Objective findings", "Subjective complaints reported by the patient", "Complications of disease", "Morphological changes"], a: 1, r: "Symptoms are felt by the patient (e.g., pain, nausea)."},
+            {q: "An example of a toxic etiology is:", o: ["Influenza", "Lead poisoning", "Congenital heart defect", "Lupus"], a: 1, r: "Toxic etiology involves poisons or harmful substances."},
+            {q: "Idiopathic means:", o: ["Caused by infection", "Unknown cause", "Genetic origin", "Immune-related"], a: 1, r: "Idiopathic describes a disease of unknown origin."},
+            {q: "Which is a degenerative disease example?", o: ["Tuberculosis", "Alzheimerʼs disease", "Sickle cell anemia", "Influenza"], a: 1, r: "Alzheimer's involves progressive degeneration of neurons."},
+            {q: "Pharmacology is the science of studying:", o: ["Diseases", "Drugs (medicines)", "Body functions", "Genetic variations"], a: 1, r: "Pharmacology is the study of drugs and their effects."},
+            {q: "Drugs derived from plants are classified as:", o: ["Synthetic", "Natural (botanical)", "Semi-synthetic", "Mineral"], a: 1, r: "Botanical drugs come from plants."},
+            {q: "The chemical name of a drug describes:", o: ["Its brand name", "Its atomic/molecular structure", "Its generic name", "Its trade name"], a: 1, r: "Chemical names describe the molecular formula."},
+            {q: "International Nonproprietary Name (INN) is also known as:", o: ["Trade name", "WHO name", "USAN", "BAN"], a: 1, r: "INN is the generic name assigned by WHO."},
+            {q: "Paracetamol is an example of a:", o: ["Chemical name", "Generic name", "Trade name", "Brand name"], a: 1, r: "Paracetamol is the generic name (Acetaminophen is US generic)."},
+            {q: "Tylenol® is an example of a:", o: ["Generic name", "Proprietary (trade) name", "Chemical name", "INN"], a: 1, r: "Tylenol is a brand name owned by J&J."},
+            {q: "The drug development stage before human testing is called:", o: ["Phase I", "Preclinical phase (animal testing)", "Phase III", "NDA stage"], a: 1, r: "Preclinical involves in vitro and animal testing."},
+            {q: "Phase I clinical trials primarily assess:", o: ["Efficacy in patients", "Safety and pharmacokinetics in healthy volunteers", "Large-scale effectiveness", "Post-marketing toxicities"], a: 1, r: "Phase I focuses on safety and PK in a small group of healthy volunteers."},
+            {q: "Phase IV trials occur:", o: ["Before FDA approval", "After the drug is on the market", "During animal testing", "During IND application"], a: 1, r: "Phase IV is post-marketing surveillance."},
+            {q: "IND stands for:", o: ["International Nonproprietary Drug", "Investigational New Drug", "Initial New Dosage", "Investigational Narcotic Drug"], a: 1, r: "IND is the application to test the drug in humans."},
+            {q: "NDA stands for:", o: ["New Drug Approval", "New Drug Application", "National Drug Administration", "Nonproprietary Drug Approval"], a: 1, r: "NDA is filed for approval after clinical trials."},
+            {q: "Pharmacokinetics is best described as:", o: ["What the drug does to the body", "What the body does to the drug", "The study of drug receptors", "The cost-effectiveness of drugs"], a: 1, r: "PK is ADME (Absorption, Distribution, Metabolism, Excretion)."},
+            {q: "ADME in pharmacokinetics stands for:", o: ["Absorption, Distribution, Metabolism, Excretion", "Administration, Dose, Monitoring, Effect", "Adverse Drug Reaction Monitoring and Evaluation", "Agonist, Dose, Metabolism, Enzyme"], a: 0, r: "Standard acronym for PK processes."},
+            {q: "Pharmacodynamics is best described as:", o: ["What the body does to the drug", "What the drug does to the body", "The study of drug absorption", "The study of drug elimination"], a: 1, r: "PD is the study of drug mechanisms and effects on the body."},
+            {q: "Pharmacotherapeutics involves:", o: ["Rational selection and use of drugs for treatment", "Study of drug metabolism", "Monitoring adverse drug reactions", "Genetic testing for drug response"], a: 0, r: "It deals with the use of drugs to treat disease."},
+            {q: "Pharmacogenomics studies:", o: ["Drug costs", "Influence of genetic variation on drug action", "Drug distribution in tissues", "Drug interactions"], a: 1, r: "Genetics affecting drug metabolism/response."},
+            {q: "Pharmacovigilance is concerned with:", o: ["Drug synthesis", "Cost-effectiveness", "Monitoring and reporting adverse drug reactions", "Drug marketing"], a: 2, r: "Post-market safety monitoring."},
+            {q: "The study of drug costs in relation to effects is called:", o: ["Pharmacodynamics", "Pharmacoeconomics", "Pharmacovigilance", "Pharmacogenetics"], a: 1, r: "Economic evaluation of drug therapy."},
+            {q: "Bioavailability refers to:", o: ["The dose of a drug", "The fraction of drug reaching systemic circulation", "The therapeutic effect", "The side effect profile"], a: 1, r: "Bioavailability is the % of drug that enters systemic circulation."},
+            {q: "Therapeutic index is a measure of:", o: ["Drug absorption", "Drug safety (margin of safety)", "Drug metabolism", "Drug excretion"], a: 1, r: "TI = TD50/ED50. Higher is safer."},
+            {q: "Drug tolerance is defined as:", o: ["An allergic reaction to a drug", "A decreasing response to repetitive drug doses", "A psychological need for a drug", "An overdose effect"], a: 1, r: "Tolerance requires higher doses for the same effect."},
+            {q: "Drug toxicity refers to:", o: ["The desired effect of a drug", "Harmful effects of a drug on an organism", "Immunological reaction to a drug", "Improper use of a drug"], a: 1, r: "Toxic effects are harmful and unintended."},
+            {q: "Drug misuse involves:", o: ["Proper use of prescription drugs", "Improper use of common medications leading to toxicity", "Illegal drug use only", "Overdose in a clinical setting"], a: 1, r: "Unintentional or incorrect use."},
+            {q: "Drug abuse refers to:", o: ["Appropriate intake of substances", "Inappropriate intake of substances continually or periodically", "Use of OTC drugs only", "Prescription drug use under medical supervision"], a: 1, r: "Intentional use for non-medical purposes."},
+            {q: "Physiological dependence is due to:", o: ["Emotional reliance on a drug", "Biochemical changes requiring the substance for normal function", "Lack of drug availability", "Overdose effects"], a: 1, r: "Physical dependence leads to withdrawal symptoms."},
+            {q: "The '6 rights' of medication administration include all EXCEPT:", o: ["Right patient", "Right medication", "Right dose", "Right diagnosis"], a: 3, r: "The 6 rights are Patient, Drug, Dose, Route, Time, Documentation."},
+            {q: "Which is NOT a nursing responsibility in medication management?", o: ["Pre-admission assessment", "Patient education", "Drug development", "Monitoring therapeutic effects"], a: 2, r: "Nurses administer and monitor, they do not develop drugs."},
+            {q: "Minimizing adverse effects and interactions is part of:", o: ["Drug discovery", "Nursing responsibilities", "Preclinical testing", "Pharmacokinetics"], a: 1, r: "Nurses must monitor for and prevent adverse effects."},
+            {q: "Absorption is defined as:", o: ["Movement of drug from systemic circulation to tissues", "Movement of drug from site of administration to systemic circulation", "Metabolism of the drug", "Elimination of the drug"], a: 1, r: "Absorption is the entry of the drug into the blood."},
+            {q: "Which factor does NOT affect drug absorption?", o: ["Solubility", "Concentration gradient", "Surface area and vascularity", "Protein binding in plasma"], a: 3, r: "Protein binding affects distribution, not absorption directly."},
+            {q: "First-pass effect occurs with:", o: ["Intravenous administration", "Oral administration", "Intramuscular administration", "Sublingual administration"], a: 1, r: "Oral drugs pass through the liver before systemic circulation."},
+            {q: "Bioavailability of an intravascular dose is:", o: ["50%", "75%", "100%", "25%"], a: 2, r: "IV/IA administration bypasses absorption barriers."},
+            {q: "An example of a drug with significant first-pass effect is:", o: ["Lidocaine (IV vs. PO)", "Insulin", "Heparin", "Gentamicin"], a: 0, r: "Lidocaine has high first-pass metabolism; hence given IV/IM/Topical."},
+            {q: "Sublingual administration avoids first-pass effect because:", o: ["It goes directly to the liver", "It is absorbed into the portal circulation", "It is absorbed directly into systemic circulation", "It is metabolized in the gut"], a: 2, r: "Sublingual drains into systemic veins, bypassing portal vein."},
+            {q: "Distribution refers to:", o: ["Drug movement from site of administration to blood", "Drug movement from blood to tissues and organs", "Drug metabolism", "Drug elimination"], a: 1, r: "Distribution is the reversible transfer of drug to body compartments."},
+            {q: "Which factor affects drug distribution?", o: ["Binding to plasma proteins", "First-pass effect", "Renal clearance", "Enzyme induction"], a: 0, r: "Protein binding limits distribution to tissues."},
+            {q: "Volume of distribution (Vd) is a kinetic parameter that correlates:", o: ["Dose with plasma concentration at zero time", "Metabolism with excretion", "Absorption with bioavailability", "Half-life with clearance"], a: 0, r: "Vd = Amount of drug in body / Plasma concentration."},
+            {q: "Lipid solubility of a drug:", o: ["Decreases tissue penetration", "Increases tissue penetration", "Has no effect on distribution", "Increases plasma protein binding"], a: 1, r: "Lipophilic drugs cross membranes easily."},
+            {q: "Small organs like the brain:", o: ["Can take up large amounts of drug easily", "Have limited drug uptake capacity", "Have high blood flow only", "Do not affect drug distribution"], a: 1, r: "Small volume of distribution limits uptake."},
+            {q: "Metabolism (biotransformation) mainly occurs in the:", o: ["Kidneys", "Liver", "Lungs", "Heart"], a: 1, r: "The liver is the primary site of metabolism via enzymes."},
+            {q: "Phase I reactions include:", o: ["Glucuronidation", "Oxidation, reduction, hydrolysis", "Acetylation", "Glutathione conjugation"], a: 1, r: "Phase I involves functionalization (CYP450)."},
+            {q: "Phase II reactions are also known as:", o: ["Synthetic or conjugation reactions", "Non-synthetic reactions", "Oxidation reactions", "Reduction reactions"], a: 0, r: "Phase II adds a group to make the drug water-soluble."},
+            {q: "Cytochrome P450 (CYP450) enzymes are primarily involved in:", o: ["Phase I metabolism", "Phase II metabolism", "Renal excretion", "Drug absorption"], a: 0, r: "CYP450 is the main enzyme system for Phase I oxidation."},
+            {q: "An example of an enzyme inducer is:", o: ["Chloramphenicol", "Rifampicin", "Cimetidine", "Erythromycin"], a: 1, r: "Inducers increase enzyme activity (e.g., Rifampicin)."},
+            {q: "An example of an enzyme inhibitor is:", o: ["Rifampicin", "Phenobarbital", "Chloramphenicol", "Carbamazepine"], a: 2, r: "Inhibitors decrease metabolism (e.g., Cimetidine)."},
+            {q: "Microsomal enzymes are located in the:", o: ["Mitochondria", "Smooth endoplasmic reticulum of hepatocytes", "Cytoplasm", "Nucleus"], a: 1, r: "Site of Phase I metabolism."},
+            {q: "The main organ for drug excretion is the:", o: ["Liver", "Kidney", "Lung", "Skin"], a: 1, r: "Kidneys excrete water-soluble drugs and metabolites."},
+            {q: "Renal clearance (CLr) is defined as:", o: ["The time to eliminate 50% of the drug", "The volume of plasma cleared of the drug by the kidney per unit time", "The fraction of drug bound to plasma proteins", "The rate of drug metabolism"], a: 1, r: "Measure of renal excretion efficiency."},
+            {q: "Basic drugs are more excreted in:", o: ["Alkaline urine", "Acid urine", "Neutral urine", "Any pH urine"], a: 1, r: "Ion trapping: Bases are trapped in acidic urine."},
+            {q: "Weak acids are more excreted in:", o: ["Acid urine", "Alkaline urine", "Neutral urine", "Urine with high protein content"], a: 1, r: "Ion trapping: Acids are trapped in alkaline urine."},
+            {q: "Alkalinization of urine with sodium bicarbonate promotes excretion of:", o: ["Amphetamine", "Salicylates", "Basic drugs", "Weak bases"], a: 1, r: "Salicylates are weak acids; alkalinization traps them."},
+            {q: "Elimination half-life (t1/2) is:", o: ["The time to absorb 50% of the drug", "The time to eliminate 50% of the drug from plasma", "The time to distribute the drug fully", "The time to reach steady state"], a: 1, r: "Half-life is the time for concentration to drop by half."},
+            {q: "Drugs with high clearance are:", o: ["Removed slowly from the body", "Removed rapidly from the body", "Highly protein-bound", "Not metabolized"], a: 1, r: "High clearance means rapid elimination."},
+            {q: "Pharmacodynamics is the study of:", o: ["What the body does to the drug", "What the drug does to the body", "Drug absorption and distribution", "Drug metabolism and excretion"], a: 1, r: "Mechanism of action and effects."},
+            {q: "A non-cellular mechanism of action example is:", o: ["Receptor binding", "Enzyme inhibition", "Physical adsorption (activated charcoal)", "Ion channel blockade"], a: 2, r: "Charcoal works physically, not on a receptor."},
+            {q: "Most drugs act by interacting with:", o: ["Water molecules", "Cellular macromolecular targets", "Blood cells only", "Stomach acid"], a: 1, r: "Receptors, enzymes, ion channels."},
+            {q: "Which is NOT a cellular drug target?", o: ["Ion channel", "Carrier molecule", "Enzyme", "Plasma protein binding"], a: 3, r: "Plasma protein binding is pharmacokinetic, not a target for action."},
+            {q: "Drug-receptor interaction leads to:", o: ["Increased drug absorption", "Increased drug metabolism", "Pharmacologic effect", "Increased drug excretion"], a: 2, r: "Signal transduction results in effect."},
+            {q: "Affinity refers to:", o: ["The maximal effect of a drug", "The ability of a drug to bind to a receptor", "The dose required for effect", "The safety of a drug"], a: 1, r: "Affinity is how tightly a drug binds to a receptor."},
+            {q: "Efficacy is indicated by:", o: ["EC50", "Emax (maximal effect)", "LD50", "TI"], a: 1, r: "Efficacy is the maximum achievable effect."},
+            {q: "Potency is determined by:", o: ["Emax", "EC50", "TD50", "Vd"], a: 1, r: "Potency relates to the dose needed for effect (EC50)."},
+            {q: "A drug with a smaller EC50 is:", o: ["Less potent", "More potent", "Less efficacious", "More toxic"], a: 1, r: "Lower EC50 means less drug needed for effect."},
+            {q: "Agonists are drugs that:", o: ["Bind to receptors and activate them", "Bind to receptors but cause no effect", "Block receptor activation", "Bind to allosteric sites only"], a: 0, r: "Agonists mimic the endogenous ligand."},
+            {q: "Antagonists are drugs that:", o: ["Activate receptors", "Bind to receptors but do not activate them", "Increase agonist effect", "Are always irreversible"], a: 1, r: "Antagonists block the action of agonists."},
+            {q: "Competitive antagonists bind to:", o: ["Allosteric sites", "The same site as the agonist", "Different receptors", "Enzyme substrates"], a: 1, r: "Competitive antagonists compete for the active site."},
+            {q: "Non-competitive antagonists bind to:", o: ["The same site as the agonist", "An allosteric site", "The agonist molecule", "Plasma proteins"], a: 1, r: "Bind elsewhere to reduce receptor efficacy."},
+            {q: "Inverse agonists:", o: ["Enhance agonist effect", "Suppress spontaneous receptor signaling", "Have no effect on receptors", "Block agonist binding competitively"], a: 1, r: "Reduce constitutive activity of receptors."},
+            {q: "Toxicity is estimated from:", o: ["Dose-response curve", "Dose-toxicity curve", "Therapeutic index", "Bioavailability curve"], a: 1, r: "Toxicity curve measures harmful effects."},
+            {q: "LD50 refers to:", o: ["Lethal dose for 50% of the population", "Effective dose for 50% of the population", "Toxic dose for 50% of the population", "Therapeutic dose for 50% of the population"], a: 0, r: "LD50 is a measure of toxicity."},
+            {q: "Therapeutic index (TI) is calculated as:", o: ["ED50 / LD50", "LD50 / ED50", "TD50 / ED50", "ED50 / TD50"], a: 1, r: "TI = LD50/ED50 (or TD50/ED50). High is safe."},
+            {q: "A higher therapeutic index indicates:", o: ["More toxic drug", "Safer drug", "Less potent drug", "More efficacious drug"], a: 1, r: "TI = TD50/ED50. High TI means wide margin of safety."},
+            {q: "Teratogens are substances that:", o: ["Treat fetal abnormalities", "Disturb embryonic or fetal development", "Enhance fetal growth", "Prevent pregnancy"], a: 1, r: "Teratogens cause birth defects."},
+            {q: "Pregnancy category X indicates:", o: ["No risk to human fetus", "Risk in animals, unknown in humans", "Possible fetal risk in humans", "Positive evidence of fetal risk, contraindicated in pregnancy"], a: 3, r: "Category X drugs are strictly contraindicated in pregnancy."},
+            {q: "Category A drugs in pregnancy:", o: ["Show no risk in human studies", "Show risk in animals only", "Have positive evidence of fetal risk", "Are contraindicated"], a: 0, r: "Controlled studies show no risk."},
+            {q: "Life span considerations include all EXCEPT:", o: ["Pregnancy", "Breast-feeding", "Neonatal", "Young adults only"], a: 3, r: "It includes all ages, not just young adults."},
+            {q: "The ANS is responsible for:", o: ["Voluntary movements", "Involuntary bodily functions", "Conscious thought", "Sensory perception"], a: 1, r: "Autonomic Nervous System controls involuntary actions."},
+            {q: "The two divisions of ANS are:", o: ["Central and peripheral", "Somatic and autonomic", "Sympathetic and parasympathetic", "Enteric and motor"], a: 2, r: "SANS (Sympathetic) and PANS (Parasympathetic)."},
+            {q: "Parasympathetic division is also called:", o: ["Fight-or-flight", "Rest-and-digest", "Thoracolumbar", "Voluntary"], a: 1, r: "PANS conserves energy and slows the body down."},
+            {q: "Sympathetic division is also called:", o: ["Rest-and-digest", "Fight-or-flight", "Craniosacral", "Voluntary"], a: 1, r: "SANS prepares the body for stress."},
+            {q: "Homeostasis is a balance between:", o: ["CNS and PNS", "SANS and PANS", "Neurons and glial cells", "Brain and spinal cord"], a: 1, r: "Balance between sympathetic and parasympathetic tone."},
+            {q: "Preganglionic neurons in SANS are:", o: ["Long", "Short", "Absent", "In the target organ"], a: 1, r: "SANS pre-ganglionic fibers are short (thoracolumbar)."},
+            {q: "Postganglionic neurons in PANS are:", o: ["Long", "Short", "In the spinal cord", "In the adrenal medulla"], a: 1, r: "PANS post-ganglionic fibers are short (terminal ganglia)."},
+            {q: "Major neurotransmitter in SANS postganglionic neurons is:", o: ["Acetylcholine", "Norepinephrine", "Dopamine", "Serotonin"], a: 1, r: "Sympathetic postganglionic fibers release NE (mostly)."},
+            {q: "Major neurotransmitter in PANS pre- and postganglionic neurons is:", o: ["Norepinephrine", "Acetylcholine", "Epinephrine", "Dopamine"], a: 1, r: "PANS uses ACh at both ganglia and target organ."},
+            {q: "Sympathetic responses include:", o: ["Decreased heart rate", "Bronchodilation", "Increased GI motility", "Pupil constriction"], a: 1, r: "SANS opens airways for increased O2."},
+            {q: "Parasympathetic responses include:", o: ["Increased heart rate", "Bronchodilation", "Pupil constriction (miosis)", "Vasoconstriction"], a: 2, r: "PANS constricts pupils (rest/digest)."},
+            {q: "Alpha-1 receptor stimulation causes:", o: ["Vasodilation", "Vasoconstriction", "Bronchodilation", "Decreased heart rate"], a: 1, r: "Alpha-1 causes vasoconstriction and increased BP."},
+            {q: "Beta-2 receptor stimulation causes:", o: ["Vasoconstriction", "Bronchoconstriction", "Bronchodilation", "Increased heart rate"], a: 2, r: "Beta-2 relaxes bronchial smooth muscle."},
+            {q: "Beta-1 receptor stimulation causes:", o: ["Decreased heart rate", "Increased heart rate and contractility", "Vasodilation", "Bronchoconstriction"], a: 1, r: "Beta-1 stimulates the heart (chronotropy/inotropy)."},
+            {q: "Muscarinic M3 receptor stimulation in the eye causes:", o: ["Mydriasis", "Miosis", "Cycloplegia", "Far vision"], a: 1, r: "M3 causes pupillary constriction (miosis)."},
+            {q: "Direct-acting cholinomimetics:", o: ["Increase ACh release", "Bind directly to cholinoreceptors", "Inhibit AChE", "Block muscarinic receptors"], a: 1, r: "Direct agonists bind to the receptor (e.g., Bethanechol)."},
+            {q: "Bethanechol is used for:", o: ["Hypertension", "Urinary retention", "Asthma", "Glaucoma"], a: 1, r: "Bethanechol stimulates the bladder to empty."},
+            {q: "Pilocarpine is used for:", o: ["Hypertension", "Glaucoma", "Asthma", "Urinary retention"], a: 1, r: "Pilocarpine causes miosis to lower intraocular pressure."},
+            {q: "Indirect-acting cholinomimetics work by:", o: ["Blocking ACh receptors", "Inhibiting acetylcholinesterase", "Increasing ACh synthesis", "Blocking ACh release"], a: 1, r: "Anticholinesterases inhibit the enzyme that breaks down ACh."},
+            {q: "Edrophonium is used for:", o: ["Glaucoma", "Diagnosis of myasthenia gravis", "Alzheimerʼs disease", "Urinary retention"], a: 1, r: "Edrophonium is a short-acting AChE inhibitor used for diagnosis."},
+            {q: "Physostigmine is used in:", o: ["Myasthenia gravis", "Atropine overdose", "Glaucoma only", "Asthma"], a: 1, r: "Physostigmine crosses BBB to treat central anticholinergic toxicity."},
+            {q: "Neostigmine is used in:", o: ["Alzheimerʼs disease", "Myasthenia gravis", "Atropine overdose", "Motion sickness"], a: 1, r: "Neostigmine improves muscle strength in MG."},
+            {q: "Organophosphates are:", o: ["Reversible AChE inhibitors", "Irreversible AChE inhibitors", "Muscarinic antagonists", "Adrenergic agonists"], a: 1, r: "Organophosphates bind covalently, causing long inhibition."},
+            {q: "Symptoms of AChE inhibitor toxicity include:", o: ["Dry mouth, tachycardia", "Diarrhea, urination, miosis, bradycardia", "Hypertension, mydriasis", "Bronchodilation"], a: 1, r: "SLUDGE syndrome + other cholinergic signs."},
+            {q: "Treatment for muscarinic effects of AChE inhibitor toxicity:", o: ["Pralidoxime", "Atropine", "Epinephrine", "Naloxone"], a: 1, r: "Atropine blocks muscarinic receptors (dries secretions, raises HR)."},
+            {q: "Treatment for regeneration of AChE after organophosphate poisoning:", o: ["Atropine", "Pralidoxime (2-PAM)", "Physostigmine", "Neostigmine"], a: 1, r: "Pralidoxime reactivates the enzyme if given early."},
+            {q: "Atropine is a:", o: ["Muscarinic agonist", "Muscarinic antagonist", "Nicotinic agonist", "Adrenergic agonist"], a: 1, r: "Atropine blocks muscarinic ACh receptors."},
+            {q: "Atropine effects in increasing dose order:", o: ["Tachycardia → decreased secretions", "Decreased secretions → mydriasis → tachycardia", "Miosis → bradycardia → increased secretions", "Bronchodilation → increased secretions"], a: 1, r: "Low doses: dry mouth. Medium: vision changes. High: tachycardia/CNS."},
+            {q: "Scopolamine is used for:", o: ["Asthma", "Motion sickness", "Glaucoma", "Hypertension"], a: 1, r: "Scopolamine prevents motion sickness via cholinergic block."},
+            {q: "Ipratropium is used for:", o: ["Asthma and COPD", "Glaucoma", "Motion sickness", "Parkinsonʼs disease"], a: 0, r: "Ipratropium is an anticholinergic bronchodilator."},
+            {q: "Oxybutynin is used for:", o: ["Asthma", "Overactive bladder", "Glaucoma", "Hypertension"], a: 1, r: "Anticholinergic reduces bladder spasms."},
+            {q: "Adverse effects of cholinergic antagonists include:", o: ["Diarrhea", "Constipation, urinary retention, blurred vision", "Bradycardia", "Increased secretions"], a: 1, r: "Anticholinergic effects: dry, hot, blind, red, mad."},
+            {q: "Direct-acting adrenergic agonists include:", o: ["Ephedrine", "Amphetamine", "Phenylephrine", "Cocaine"], a: 2, r: "Phenylephrine acts directly on Alpha-1 receptors."},
+            {q: "Phenylephrine is an:", o: ["Alpha-1 agonist", "Beta-1 agonist", "Beta-2 agonist", "Alpha-2 agonist"], a: 0, r: "Phenylephrine is a pure Alpha-1 agonist (vasoconstrictor)."},
+            {q: "Alpha-2 agonists like clonidine are used for:", o: ["Hypertension", "Asthma", "Nasal decongestion", "Cardiac arrest"], a: 0, r: "Central Alpha-2 stimulation decreases sympathetic outflow, lowering BP."},
+            {q: "Beta-2 selective agonists are used for:", o: ["Hypertension", "Asthma", "Cardiac arrest", "Nasal decongestion"], a: 1, r: "Beta-2 agonists are bronchodilators."},
+            {q: "Isoproterenol acts on:", o: ["Alpha receptors only", "Beta-1 and beta-2 receptors", "Alpha and beta receptors", "Dopamine receptors"], a: 1, r: "Non-selective beta agonist."},
+            {q: "Dobutamine is a:", o: ["Beta-1 selective agonist", "Beta-2 selective agonist", "Alpha-1 agonist", "Non-selective beta agonist"], a: 0, r: "Dobutamine stimulates Beta-1 for acute heart failure."},
+            {q: "Epinephrine acts on:", o: ["Alpha-1 only", "Beta-1 only", "Alpha and beta receptors", "Dopamine receptors"], a: 2, r: "Epi is a non-selective alpha and beta agonist."},
+            {q: "Norepinephrine acts on:", o: ["Alpha-1, alpha-2, beta-1", "Beta-2 only", "Alpha-1 only", "Beta-1 and beta-2"], a: 0, r: "NE has strong Alpha and Beta-1 activity, but little Beta-2."},
+            {q: "Indirect-acting adrenergic agonists include:", o: ["Phenylephrine", "Amphetamine", "Dobutamine", "Isoproterenol"], a: 1, r: "Amphetamines release stored NE."},
+            {q: "Tyramine can cause hypertensive crisis with:", o: ["Beta-blockers", "MAO inhibitors", "ACE inhibitors", "Diuretics"], a: 1, r: "MAOIs prevent tyramine breakdown, causing NE surge."},
+            {q: "Cocaine is a:", o: ["Releaser of NE", "Reuptake inhibitor", "MAO inhibitor", "Beta-agonist"], a: 1, r: "Cocaine blocks the reuptake of monoamines (DA, NE, 5-HT)."},
+            {q: "Adverse effects of adrenergic agonists include:", o: ["Bradycardia", "Hypotension", "Arrhythmia, tremor, insomnia", "Bronchoconstriction"], a: 2, r: "Sympathomimetic toxicity."},
+            {q: "Alpha receptor antagonists are used for:", o: ["Asthma", "Hypertension and BPH", "Bradycardia", "Heart failure"], a: 1, r: "Alpha-1 blockers relax prostatic smooth muscle and arterioles."},
+            {q: "Phentolamine is a:", o: ["Selective alpha-1 blocker", "Non-selective alpha blocker", "Beta-blocker", "Alpha-2 agonist"], a: 1, r: "Phentolamine blocks both Alpha-1 and Alpha-2."},
+            {q: "Selective alpha-1 blockers include:", o: ["Prazosin", "Phenoxybenzamine", "Phentolamine", "Yohimbine"], a: 0, r: "Prazosin, Terazosin, Doxazosin are selective Alpha-1 blockers."},
+            {q: "Beta-blockers are used for:", o: ["Asthma", "Hypertension, angina, arrhythmias", "Bronchodilation", "Nasal decongestion"], a: 1, r: "Beta-blockers reduce heart rate and force."},
+            {q: "Selective beta-1 blockers include:", o: ["Propranolol", "Atenolol", "Labetalol", "Carvedilol"], a: 1, r: "Atenolol, Metoprolol are cardioselective."},
+            {q: "Non-selective beta-blockers include:", o: ["Atenolol", "Metoprolol", "Propranolol", "Nebivolol"], a: 2, r: "Propranolol blocks Beta-1 and Beta-2."},
+            {q: "Labetalol blocks:", o: ["Alpha receptors only", "Beta receptors only", "Both alpha and beta receptors", "Muscarinic receptors"], a: 2, r: "Combined alpha/beta blocker."},
+            {q: "Adverse effects of non-selective beta-blockers include:", o: ["Bronchodilation", "Hypoglycemia awareness loss, bronchospasm", "Tachycardia", "Hypertension"], a: 1, r: "Beta-2 block masks hypoglycemia and causes bronchospasm."},
+            {q: "Blood pressure control via ANS involves:", o: ["Only hormonal feedback", "Only neural feedback", "Both neural and hormonal feedback", "Only renal control"], a: 2, r: "Baroreflex (neural) + RAAS (hormonal)."},
+            {q: "Baroreceptors respond to changes in:", o: ["Blood glucose", "Blood pressure", "Blood pH", "Oxygen levels"], a: 1, r: "Baroreceptors in the carotid sinus sense BP stretch."},
+            {q: "Hormonal feedback for BP involves:", o: ["Insulin", "Renin-angiotensin-aldosterone system", "Cortisol", "Epinephrine"], a: 1, r: "RAAS regulates BP and volume."},
+            {q: "Angiotensin II causes:", o: ["Vasodilation", "Vasoconstriction", "Decreased aldosterone", "Decreased blood volume"], a: 1, r: "Angiotensin II is a potent vasoconstrictor."},
+            {q: "Excitatory neurotransmitters include:", o: ["GABA", "Glutamate", "Serotonin", "Glycine"], a: 1, r: "Glutamate is the main excitatory neurotransmitter in CNS."},
+            {q: "Inhibitory neurotransmitters include:", o: ["Glutamate", "GABA", "Aspartate", "Dopamine"], a: 1, r: "GABA is the main inhibitory neurotransmitter."},
+            {q: "Sedative-hypnotics cause dose-dependent:", o: ["CNS stimulation", "CNS depression", "Analgesia", "Hallucinations"], a: 1, r: "Sedation -> Hypnosis -> Anesthesia."},
+            {q: "Stage 3 of sleep is:", o: ["REM", "NREM light sleep", "NREM deep sleep", "Wakefulness"], a: 2, r: "Stage 3 is slow-wave sleep (deep sleep)."},
+            {q: "REM sleep is characterized by:", o: ["Slow eye movements", "Rapid eye movements and dreaming", "Deepest restorative sleep", "Decreased heart rate"], a: 1, r: "REM is associated with dreaming and muscle atonia."},
+            {q: "Anxiety disorders involve overactivation of:", o: ["Serotonin", "Noradrenergic systems", "GABA", "Dopamine"], a: 1, r: "Excess NE activity contributes to anxiety symptoms."},
+            {q: "Insomnia is a disturbance in:", o: ["Mood only", "Sleep pattern, quality, or quantity", "Appetite only", "Motor function"], a: 1, r: "Difficulty falling or staying asleep."},
+            {q: "Barbiturates are less commonly used due to:", o: ["Lack of efficacy", "Tolerance, dependence, overdose risk", "Short duration", "High cost"], a: 1, r: "Barbiturates have a narrow therapeutic index and high abuse potential."},
+            {q: "Benzodiazepines have advantages over barbiturates including:", o: ["Higher therapeutic index", "More respiratory depression", "No antidote available", "More dependence"], a: 0, r: "Benzos are safer in overdose than barbiturates."},
+            {q: "Flumazenil is an antidote for:", o: ["Barbiturates", "Benzodiazepines", "Opioids", "Alcohol"], a: 1, r: "Flumazenil is a competitive benzodiazepine antagonist."},
+            {q: "Benzodiazepines act by facilitating:", o: ["Glutamate release", "GABA release", "Dopamine release", "Serotonin release"], a: 1, r: "Benzos increase the frequency of GABA-A channel opening."},
+            {q: "Contraindications for sedative-hypnotics include:", o: ["Hypertension", "Severe respiratory insufficiency", "Diabetes", "Arthritis"], a: 1, r: "CNS depression compounds respiratory failure."},
+            {q: "Acute narrow-angle glaucoma is a contraindication due to risk of:", o: ["Hypotension", "Increased intraocular pressure", "Bronchospasm", "Seizures"], a: 1, r: "Anticholinergics (often used or induced) can precipitate angle closure."},
+            {q: "Depression pathophysiology involves decrease in:", o: ["Glutamate", "GABA", "NE, serotonin, dopamine", "Acetylcholine"], a: 2, r: "Monoamine hypothesis of depression."},
+            {q: "TCAs work by inhibiting reuptake of:", o: ["GABA", "NE and serotonin", "Dopamine only", "Glutamate"], a: 1, r: "Tricyclics are non-selective monoamine reuptake inhibitors."},
+            {q: "SSRIs selectively inhibit reuptake of:", o: ["Norepinephrine", "Serotonin", "Dopamine", "GABA"], a: 1, r: "Selective Serotonin Reuptake Inhibitors."},
+            {q: "MAO inhibitors increase neurotransmitters by inhibiting their:", o: ["Synthesis", "Release", "Metabolism", "Reuptake"], a: 2, r: "MAO breaks down monoamines; inhibiting it increases their levels."},
+            {q: "TCAs side effects include:", o: ["Hypertension", "Muscarinic and alpha blockade effects", "Bronchospasm", "Weight loss"], a: 1, r: "Dry mouth, constipation (Muscarinic), orthostasis (Alpha)."},
+            {q: "SSRIs have advantages over TCAs including:", o: ["More sedation", "Less CVS effects, safer in overdose", "Faster onset", "More weight gain"], a: 1, r: "Fewer anticholinergic/cardiac side effects."},
+            {q: "MAO inhibitors can cause hypertensive crisis with:", o: ["Beta-blockers", "Tyramine-containing foods", "Aspirin", "Antihistamines"], a: 1, r: "Cheese effect: tyramine releases massive NE."},
+            {q: "A seizure is:", o: ["A disease", "A symptom of abnormal neuronal discharge", "Always generalized", "Only in epilepsy"], a: 1, r: "A seizure is an event; Epilepsy is a condition of recurrent seizures."},
+            {q: "Epilepsy is characterized by:", o: ["Single seizure", "Recurrent seizures", "Only febrile seizures", "Non-epileptic events"], a: 1, r: "Chronic tendency for recurrent seizures."},
+            {q: "Anticonvulsant mechanisms include all EXCEPT:", o: ["Enhancing GABA", "Blocking excitatory transmitters", "Blocking Na+ channels", "Increasing glutamate release"], a: 3, r: "Anticonvulsants aim to reduce excitation, not increase glutamate."},
+            {q: "Na+ channel blockers include:", o: ["Phenytoin, carbamazepine", "Valproic acid", "Ethosuximide", "Vigabatrin"], a: 0, r: "Phenytoin and Carbamazepine are use-dependent Na+ channel blockers."},
+            {q: "GABA enhancers include:", o: ["Phenytoin", "Barbiturates, benzodiazepines", "Lamotrigine", "Carbamazepine"], a: 1, r: "Increase GABAergic inhibition."},
+            {q: "T-type Ca2+ channel blockers include:", o: ["Phenytoin", "Ethosuximide", "Diazepam", "Topiramate"], a: 1, r: "Ethosuximide is specific for absence seizures via T-channels."},
+            {q: "Valproic acid acts by:", o: ["Only blocking Na+ channels", "Multiple mechanisms", "Only enhancing GABA", "Only blocking Ca2+ channels"], a: 1, r: "Broad spectrum: Na+ channels, GABA, T-channels."},
+            {q: "Pain is classified as acute if duration is:", o: ["> 6 months", "< 6 weeks", "> 1 year", "Variable"], a: 1, r: "Chronic pain is typically > 3-6 months; Acute is recent."},
+            {q: "Opioid receptors include:", o: ["Alpha, beta, gamma", "Mu, delta, kappa", "D1, D2, D3", "M1, M2, M3"], a: 1, r: "Mu, Delta, and Kappa are the main opioid receptors."},
+            {q: "Morphine is a prototype agonist at:", o: ["Kappa receptors", "Delta receptors", "Mu receptors", "Sigma receptors"], a: 2, r: "Mu receptors mediate analgesia and respiratory depression."},
+            {q: "Morphine side effects include:", o: ["Diarrhea", "Respiratory depression", "Hypertension", "Bronchodilation"], a: 1, r: "Respiratory depression is the most dangerous acute side effect."},
+            {q: "Codeine is a:", o: ["Strong opioid agonist", "Moderate agonist", "Pure antagonist", "Non-opioid"], a: 1, r: "Prodrug of morphine; weaker analgesic."},
+            {q: "Naloxone is a:", o: ["Opioid agonist", "Opioid antagonist", "Mixed agonist-antagonist", "Non-opioid analgesic"], a: 1, r: "Naloxone reverses opioid overdose."},
+            {q: "WHO analgesic ladder step 1 uses:", o: ["Weak opioids", "Non-opioids", "Strong opioids", "Adjuvants only"], a: 1, r: "Step 1: Non-opioids (e.g., Acetaminophen)."},
+            {q: "Multimodal analgesia combines drugs to:", o: ["Increase side effects", "Reduce opioid doses and side effects", "Treat only neuropathic pain", "Replace all opioids"], a: 1, r: "Target multiple pain pathways for better relief with fewer side effects."},
+            {q: "Local anesthetics work by blocking:", o: ["K+ channels", "Na+ channels", "Ca2+ channels", "Cl- channels"], a: 1, r: "Block Na+ influx prevents action potential propagation."},
+            {q: "Sequence of local anesthesia loss:", o: ["Motor → pain → touch", "Pain → temperature → touch → motor", "Touch → pain → motor", "Proprioception → motor → pain"], a: 1, r: "Small fibers are blocked first (pain/temp), large fibers last (motor/proprioception)."},
+            {q: "General anesthetics may act via:", o: ["GABA receptor activation", "Dopamine antagonism", "Serotonin reuptake inhibition", "Glutamate agonism"], a: 0, r: "Enhancing GABAergic inhibition and blocking NMDA."},
+            {q: "Propofol is a:", o: ["Local anesthetic", "General anesthetic", "Opioid", "Muscle relaxant"], a: 1, r: "Propofol is an IV induction agent."},
+            {q: "Parkinsonʼs disease involves loss of:", o: ["Acetylcholine neurons", "Dopaminergic neurons", "Serotonin neurons", "GABA neurons"], a: 1, r: "Degeneration of dopaminergic neurons in substantia nigra."},
+            {q: "Parkinsonʼs motor symptoms include:", o: ["Tremor at rest, bradykinesia, rigidity", "Chorea, athetosis", "Seizures, paralysis", "Hyperactivity, insomnia"], a: 0, r: "TRAP: Tremor, Rigidity, Akinesia/Bradykinesia, Postural instability."},
+            {q: "Levodopa is used in Parkinsonʼs to:", o: ["Block acetylcholine", "Increase dopamine synthesis", "Inhibit MAO-B", "Block dopamine receptors"], a: 1, r: "Levodopa is a dopamine precursor."},
+            {q: "Carbidopa is given with levodopa to:", o: ["Enhance CNS entry", "Inhibit peripheral decarboxylation", "Increase dopamine release", "Block dopamine receptors"], a: 1, r: "Carbidopa prevents peripheral conversion, reducing side effects."},
+            {q: "Selegiline is a:", o: ["COMT inhibitor", "MAO-B inhibitor", "Anticholinergic", "Dopamine agonist"], a: 1, r: "Selegiline prevents dopamine breakdown in the brain."},
+            {q: "Anticholinergics in Parkinsonʼs block:", o: ["Dopamine receptors", "Muscarinic receptors", "Nicotinic receptors", "Beta receptors"], a: 1, r: "Used to correct the ACh/DA imbalance (e.g., Benztropine)."},
+            {q: "Alzheimerʼs disease involves deficit in:", o: ["Dopamine", "Acetylcholine", "Serotonin", "Norepinephrine"], a: 1, r: "Loss of cholinergic neurons in the basal forebrain."},
+            {q: "Acetylcholinesterase inhibitors in Alzheimerʼs include:", o: ["Donepezil", "Memantine", "Selegiline", "Levodopa"], a: 0, r: "Donepezil, Rivastigmine, Galantamine are AChE inhibitors."},
+            {q: "Memantine is a:", o: ["AChE inhibitor", "NMDA receptor antagonist", "Dopamine agonist", "Serotonin reuptake inhibitor"], a: 1, r: "Memantine protects against glutamate excitotoxicity."},
+            {q: "Alzheimerʼs pathological features include:", o: ["Lewy bodies", "Amyloid plaques and neurofibrillary tangles", "Dopamine neuron loss", "GABA neuron loss"], a: 1, r: "Amyloid plaques (extracellular) and Tau tangles (intracellular)."},
+            {q: "Asthma is characterized by:", o: ["Irreversible airflow obstruction", "Reversible bronchoconstriction", "Only chronic bronchitis", "Only emphysema"], a: 1, r: "Asthma is reversible airway inflammation."},
+            {q: "COPD is characterized by:", o: ["Reversible airflow obstruction", "Irreversible airflow obstruction", "Only asthma component", "Only bronchial hyperreactivity"], a: 1, r: "COPD (Chronic Bronchitis/Emphysema) is not fully reversible."},
+            {q: "Beta-2 agonists cause:", o: ["Bronchoconstriction", "Bronchodilation", "Increased mucus secretion", "Vasoconstriction"], a: 1, r: "Relax bronchial smooth muscle."},
+            {q: "Short-acting beta-2 agonist example:", o: ["Salmeterol", "Salbutamol", "Formoterol", "Theophylline"], a: 1, r: "Salbutamol (Albuterol) is SABA for rescue."},
+            {q: "Anticholinergics in asthma/COPD block:", o: ["Beta-2 receptors", "Muscarinic receptors", "Nicotinic receptors", "Histamine receptors"], a: 1, r: "Ipratropium/Tiotropium block vagal bronchoconstriction."},
+            {q: "Ipratropium is a:", o: ["Beta-2 agonist", "Anticholinergic", "Corticosteroid", "Xanthine"], a: 1, r: "Muscarinic antagonist."},
+            {q: "Theophylline works by inhibiting:", o: ["Phosphodiesterase", "COX", "LOX", "AChE"], a: 0, r: "PDE inhibition increases cAMP, causing bronchodilation."},
+            {q: "Corticosteroids in asthma reduce:", o: ["Bronchodilation", "Inflammation", "Mucus thinning", "Cough reflex"], a: 1, r: "They reduce inflammatory mediators and edema."},
+            {q: "Inhaled corticosteroids are first-line for:", o: ["Mild intermittent asthma", "Persistent asthma", "COPD only", "Acute severe asthma only"], a: 1, r: "Mainstay of maintenance therapy."},
+            {q: "Montelukast is a:", o: ["Corticosteroid", "Leukotriene receptor antagonist", "Beta-agonist", "Anticholinergic"], a: 1, r: "Leukotriene modifiers are used for prophylaxis."},
+            {q: "Zileuton inhibits:", o: ["COX", "LOX", "Phosphodiesterase", "AChE"], a: 1, r: "5-lipoxygenase inhibitor (stops leukotriene production)."},
+            {q: "Allergic rhinitis involves release of:", o: ["Insulin", "Histamine", "Dopamine", "Epinephrine"], a: 1, r: "Mast cells release histamine causing symptoms."},
+            {q: "Second-generation antihistamines include:", o: ["Diphenhydramine", "Loratadine", "Promethazine", "Chlorpheniramine"], a: 1, r: "Loratadine, Cetirizine are less sedating (2nd gen)."},
+            {q: "Decongestants like ephedrine cause:", o: ["Vasodilation", "Vasoconstriction", "Bronchodilation", "Sedation"], a: 1, r: "Vasoconstriction of nasal mucosa reduces congestion."},
+            {q: "Intranasal corticosteroids for rhinitis include:", o: ["Beclomethasone", "Prednisone", "Hydrocortisone", "Dexamethasone"], a: 0, r: "Beclomethasone, Fluticasone, Triamcinolone."},
+            {q: "Antitussives like codeine act on:", o: ["Cough center in medulla", "Bronchial smooth muscle", "Nasal mucosa", "Sinuses"], a: 0, r: "Opioids suppress the cough center."},
+            {q: "Dextromethorphan is a:", o: ["Opioid agonist", "Synthetic antitussive", "Expectorant", "Decongestant"], a: 1, r: "DM is a non-opioid cough suppressant."},
+            {q: "Guaifenesin is a:", o: ["Antitussive", "Expectorant", "Decongestant", "Antihistamine"], a: 1, r: "Thins mucus to help cough it up."},
+            {q: "N-acetylcysteine is a:", o: ["Antitussive", "Mucolytic", "Decongestant", "Bronchodilator"], a: 1, r: "Breaks disulfide bonds in mucus."},
+            {q: "Peptic ulcer disease involves imbalance between:", o: ["Acid and mucus", "Bile and enzymes", "Hormones and nerves", "Food and digestion"], a: 0, r: "Ulcers occur when acid/pepsin overwhelms mucosal defense."},
+            {q: "H. pylori is a major cause of:", o: ["GERD", "Peptic ulcers", "IBD", "Constipation"], a: 1, r: "Helicobacter pylori infection is a primary cause."},
+            {q: "GERD is due to:", o: ["Increased lower esophageal sphincter tone", "Decreased lower esophageal sphincter tone", "H. pylori infection", "Excessive mucus production"], a: 1, r: "LES relaxation allows acid reflux."},
+            {q: "PPIs like omeprazole work by:", o: ["Blocking H2 receptors", "Inhibiting proton pump", "Neutralizing acid", "Coating mucosa"], a: 1, r: "Irreversible inhibition of H+/K+ ATPase."},
+            {q: "Misoprostol is a:", o: ["PPI", "Prostaglandin analog", "H2 blocker", "Antacid"], a: 1, r: "Replaces protective PGs in the stomach."},
+            {q: "Triple therapy for H. pylori includes:", o: ["PPI + two antibiotics", "H2 blocker + antacid + antibiotic", "PPI + antacid + misoprostol", "Antibiotic + antitussive + antacid"], a: 0, r: "Standard triple therapy."},
+            {q: "Antacids neutralize gastric acid by being:", o: ["Strong acids", "Weak bases", "Strong bases", "Weak acids"], a: 1, r: "Antacids are basic salts (e.g., Mg, Ca, Al)."},
+            {q: "H2 receptor blockers include:", o: ["Omeprazole", "Ranitidine", "Misoprostol", "Sucralfate"], a: 1, r: "Ranitidine, Famotidine, Cimetidine."},
+            {q: "Chemoreceptor trigger zone (CTZ) has receptors for:", o: ["D2, 5HT3", "M1, H1", "Beta-2, alpha-1", "GABA, glutamate"], a: 0, r: "Dopamine and Serotonin receptors trigger vomiting."},
+            {q: "Ondansetron is a:", o: ["D2 antagonist", "5HT3 antagonist", "M1 antagonist", "H1 antagonist"], a: 1, r: "Blocks serotonin receptors for chemo-induced nausea."},
+            {q: "Ulcerative colitis affects:", o: ["Entire GI tract", "Colon only", "Stomach only", "Small intestine only"], a: 1, r: "UC is limited to the colon/rectum."},
+            {q: "Mesalamine is a:", o: ["5-ASA compound", "Corticosteroid", "Immunosuppressant", "Antibiotic"], a: 0, r: "5-aminosalicylic acid derivative (topical anti-inflammatory)."},
+            {q: "Bulk laxatives include:", o: ["Bisacodyl", "Psyllium", "Magnesium hydroxide", "Docusate"], a: 1, r: "Fiber supplements increase stool bulk."},
+            {q: "Stool softeners include:", o: ["Bisacodyl", "Docusate", "Mineral oil", "Lactulose"], a: 1, r: "Docusate sodium aids water penetration into stool."},
+            {q: "Loperamide is an:", o: ["Anti-emetic", "Antidiarrheal (anti-motility)", "Laxative", "Antispasmodic"], a: 1, r: "Opioid agonist that slows gut motility."},
+            {q: "ORS is used for diarrhea to:", o: ["Stop motility", "Rehydrate and replace electrolytes", "Kill bacteria", "Reduce inflammation"], a: 1, r: "Oral Rehydration Salts prevent dehydration."},
+            {q: "Bacteriostatic agents:", o: ["Kill bacteria directly", "Inhibit bacterial growth", "Destroy viruses", "Neutralize toxins"], a: 1, r: "Stop growth, relying on immune system."},
+            {q: "Bactericidal agents:", o: ["Inhibit growth", "Kill bacteria directly", "Only affect fungi", "Enhance host immunity"], a: 1, r: "Kill bacteria regardless of immune status."},
+            {q: "Penicillins inhibit:", o: ["Protein synthesis", "Cell wall synthesis", "Nucleic acid synthesis", "Folic acid synthesis"], a: 1, r: "Inhibit transpeptidase (cross-linking of peptidoglycan)."},
+            {q: "Beta-lactamase inhibitors like clavulanic acid:", o: ["Enhance penicillin resistance", "Protect penicillins from degradation", "Increase penicillin absorption", "Reduce penicillin toxicity"], a: 1, r: "Suicide inhibitors that bind beta-lactamase."},
+            {q: "Aminoglycosides inhibit:", o: ["Cell wall synthesis", "Protein synthesis", "DNA synthesis", "Folic acid synthesis"], a: 1, r: "Bind 30S subunit, causing misreading."},
+            {q: "Tetracyclines bind to:", o: ["30S ribosomal subunit", "50S ribosomal subunit", "DNA gyrase", "Dihydrofolate reductase"], a: 0, r: "Tetracyclines block aminoacyl-tRNA binding to 30S."},
+            {q: "Macrolides bind to:", o: ["30S subunit", "50S subunit", "Cell membrane", "RNA polymerase"], a: 1, r: "Block translocation on 50S."},
+            {q: "Quinolones inhibit:", o: ["Cell wall synthesis", "DNA gyrase and topoisomerase IV", "Protein synthesis", "Folic acid synthesis"], a: 1, r: "Prevent DNA supercoiling."},
+            {q: "Sulfonamides inhibit:", o: ["Dihydrofolate reductase", "Dihydropteroate synthetase", "DNA gyrase", "Beta-lactamase"], a: 1, r: "Competitive antagonists of PABA."},
+            {q: "Trimethoprim inhibits:", o: ["Dihydropteroate synthetase", "Dihydrofolate reductase", "DNA gyrase", "RNA polymerase"], a: 1, r: "Inhibits the next step in folate synthesis."},
+            {q: "Choice of antibiotic depends on all EXCEPT:", o: ["Clinical diagnosis", "Microbiological info", "Patientʼs socioeconomic status", "Pharmacological factors"], a: 2, r: "Clinical efficacy is priority, though cost is secondary factor."},
+            {q: "Antibiotic misuse includes:", o: ["Using for viral infections", "Following prescribed course", "Using narrow-spectrum when possible", "Checking sensitivity"], a: 0, r: "Antibiotics do not work on viruses."},
+            {q: "Bacterial resistance mechanism includes:", o: ["Increased drug uptake", "Drug inactivation by enzymes", "Enhanced drug binding", "Increased drug absorption"], a: 1, r: "Beta-lactamases, modifying enzymes."},
+            {q: "Prevention of resistance includes:", o: ["Using antibiotics for viral infections", "Using adequate dose for sufficient time", "Using monotherapy always", "Skipping doses"], a: 1, r: "Complete the course to eradicate pathogens."},
+            {q: "Antiviral drugs often target:", o: ["Bacterial cell walls", "Viral nucleic acid synthesis", "Human metabolism", "Fungal membranes"], a: 1, r: "Inhibit viral polymerases or proteases."},
+            {q: "Acyclovir is used for:", o: ["HIV", "Herpes infections", "Influenza", "Tuberculosis"], a: 1, r: "Guanosine analog activated by viral thymidine kinase."},
+            {q: "Zidovudine is a:", o: ["Protease inhibitor", "Reverse transcriptase inhibitor", "Integrase inhibitor", "Fusion inhibitor"], a: 1, r: "AZT is an NRTI."},
+            {q: "Ritonavir is a:", o: ["Reverse transcriptase inhibitor", "Protease inhibitor", "Entry inhibitor", "DNA polymerase inhibitor"], a: 1, r: "Inhibits HIV protease enzyme."},
+            {q: "Amphotericin B binds to:", o: ["Bacterial peptidoglycan", "Fungal ergosterol", "Viral capsid", "Human cholesterol"], a: 1, r: "Forms pores in fungal membrane (binds ergosterol)."},
+            {q: "Azole antifungals inhibit:", o: ["Squalene epoxidase", "14-alpha-demethylase", "Ergosterol binding", "Chitin synthesis"], a: 1, r: "Inhibit synthesis of ergosterol."},
+            {q: "Terbinafine inhibits:", o: ["14-alpha-demethylase", "Squalene epoxidase", "Ergosterol synthesis directly", "Glucan synthesis"], a: 1, r: "Allylamine antifungal."},
+            {q: "NSAIDs inhibit:", o: ["Lipoxygenase", "Cyclooxygenase", "Phospholipase A2", "Phosphodiesterase"], a: 1, r: "Inhibit COX-1 and COX-2."},
+            {q: "COX-1 is involved in:", o: ["Inflammation only", "Homeostatic functions", "Pain only", "Fever only"], a: 1, r: "Gastric protection, platelet aggregation, kidney function."},
+            {q: "COX-2 is involved in:", o: ["Gastric protection", "Inflammation and pain", "Platelet aggregation", "Renal blood flow"], a: 1, r: "Induced at sites of inflammation."},
+            {q: "Aspirin is a:", o: ["Reversible COX inhibitor", "Irreversible COX inhibitor", "Selective COX-2 inhibitor", "Non-COX inhibitor"], a: 1, r: "Acetylates the COX enzyme permanently."},
+            {q: "Aspirin antiplatelet effect is due to:", o: ["Inhibition of COX-1 in platelets", "Inhibition of COX-2 in platelets", "Activation of prostacyclin", "Inhibition of thromboxane synthase"], a: 0, r: "Platelets cannot regenerate COX, so TxA2 is permanently blocked."},
+            {q: "Celecoxib is a:", o: ["Non-selective COX inhibitor", "Selective COX-2 inhibitor", "Preferential COX-2 inhibitor", "COX-1 selective inhibitor"], a: 1, r: "Spares gastric COX-1, reducing ulcer risk."},
+            {q: "Acetaminophen has primarily:", o: ["Anti-inflammatory effect", "Analgesic and antipyretic effects", "Antiplatelet effect", "Gastroprotective effect"], a: 1, r: "Weak anti-inflammatory, good analgesic/antipyretic."},
+            {q: "Acetaminophen overdose causes:", o: ["Renal failure", "Hepatotoxicity", "Pulmonary fibrosis", "Cardiotoxicity"], a: 1, r: "NAPQI metabolite damages liver."},
+            {q: "Antidote for acetaminophen overdose is:", o: ["Naloxone", "N-acetylcysteine", "Flumazenil", "Atropine"], a: 1, r: "Replenishes glutathione to detoxify NAPQI."},
+            {q: "Which leukotriene receptor antagonist is used prophylactically in asthma?", o: ["Zileuton", "Montelukast", "Theophylline", "Ipratropium"], a: 1, r: "Montelukast blocks CysLT1 receptors."},
+            {q: "Zileuton works by inhibiting:", o: ["Cyclooxygenase", "5-lipoxygenase", "Phosphodiesterase", "Histamine release"], a: 1, r: "Blocks leukotriene production."},
+            {q: "In asthma, mast cell degranulation releases all EXCEPT:", o: ["Histamine", "TNF-α", "Leukotrienes", "Insulin"], a: 3, r: "Mast cells release histamine, leukotrienes, prostaglandins, cytokines."},
+            {q: "The irreversible airflow obstruction in COPD is due to:", o: ["Bronchospasm only", "Chronic bronchitis and emphysema", "Allergic rhinitis", "Pulmonary fibrosis"], a: 1, r: "Loss of elasticity and airway remodeling."},
+            {q: "Which drug is a long-acting beta-2 agonist?", o: ["Salbutamol", "Salmeterol", "Epinephrine", "Theophylline"], a: 1, r: "Salmeterol/Formoterol are LABAs."},
+            {q: "Ipratropium bromide is preferred in patients who cannot tolerate:", o: ["Corticosteroids", "Adrenergic agonists", "Antihistamines", "Xanthines"], a: 1, r: "Useful if beta-agonists cause tachycardia/tremor."},
+            {q: "Theophyllineʼs bronchodilatory effect is due to increased:", o: ["cGMP", "cAMP", "IP3", "Calcium"], a: 1, r: "PDE inhibition prevents cAMP breakdown."},
+            {q: "Inhaled corticosteroids reduce bronchial hyperresponsiveness by:", o: ["Increasing mucus production", "Decreasing mucosal edema and eosinophil infiltration", "Causing bronchodilation", "Inhibiting phosphodiesterase"], a: 1, r: "Anti-inflammatory effect on airways."},
+            {q: "Which is NOT a clinical feature of allergic rhinitis?", o: ["Sneezing", "Watery rhinorrhea", "Nasal congestion", "Hemoptysis"], a: 3, r: "Hemoptysis is coughing up blood, not rhinitis."},
+            {q: "First-generation antihistamines like diphenhydramine cause:", o: ["Bronchodilation", "Sedation", "Hypertension", "Insomnia"], a: 1, r: "Cross the blood-brain barrier, causing drowsiness."},
+            {q: "Decongestants like ephedrine can cause rebound:", o: ["Bronchodilation", "Nasal congestion", "Hypotension", "Sedation"], a: 1, r: "Rhinitis medicamentosa from overuse."},
+            {q: "Intranasal corticosteroids for rhinitis are generally safe because:", o: ["They are systemically absorbed completely", "Systemic absorption is minimal", "They cause Cushingʼs syndrome", "They are used short-term only"], a: 1, r: "Minimal systemic side effects."},
+            {q: "Coughing can be triggered by irritation of receptors in the:", o: ["Liver", "Lung and airways", "Heart", "Kidney"], a: 1, r: "Irritant receptors in bronchi and trachea."},
+            {q: "Codeine suppresses cough by acting on the:", o: ["Bronchial smooth muscle", "Cough center in medulla", "Nasal mucosa", "Sinuses"], a: 1, r: "Central action on medulla."},
+            {q: "Dextromethorphan is a synthetic derivative of:", o: ["Codeine", "Morphine", "Heroin", "Thebaine"], a: 1, r: "Derivative of opiate alkaloid."},
+            {q: "Guaifenesin is classified as a(n):", o: ["Antitussive", "Expectorant", "Decongestant", "Mucolytic"], a: 1, r: "Helps expel mucus."},
+            {q: "N-acetylcysteine helps in cough by:", o: ["Suppressing cough center", "Breaking down respiratory mucus", "Constricting bronchi", "Drying secretions"], a: 1, r: "Cleaves mucin disulfide bonds."},
+            {q: "The gastric mucous barrier protects by secreting:", o: ["HCl", "Bicarbonate", "Pepsin", "Gastrin"], a: 1, r: "Neutralizes acid at epithelial surface."},
+            {q: "Prostaglandins E2 and I2 in the stomach have a:", o: ["Ulcerogenic effect", "Cytoprotective effect", "Acid-secreting effect", "Digestive effect"], a: 1, r: "Stimulate mucus and bicarbonate secretion."},
+            {q: "Factors increasing HCl secretion include all EXCEPT:", o: ["Anxiety", "Stress", "H. pylori", "Proton pump inhibitors"], a: 3, r: "PPIs inhibit acid secretion."},
+            {q: "Duodenal ulcer pain typically occurs:", o: ["1–2 hours after a meal", "2–5 hours after a meal", "Before meals", "At night only"], a: 1, r: "Pain occurs when stomach is empty."},
+            {q: "GERD is commonly precipitated by:", o: ["High-fiber diet", "Fatty food, alcohol, caffeine", "Antibiotic use", "Diuretic use"], a: 1, r: "These lower LES pressure."},
+            {q: "Misoprostol is contraindicated in pregnancy because it can cause:", o: ["Fetal malformations", "Uterine contractions and miscarriage", "Placental abruption", "Hypertension"], a: 1, r: "It is a potent uterotonic drug."},
+            {q: "Triple therapy for H. pylori includes a PPI and two antibiotics such as:", o: ["Amoxicillin and clarithromycin", "Metronidazole and vancomycin", "Ciprofloxacin and doxycycline", "Penicillin and gentamicin"], a: 0, r: "Standard triple therapy."},
+            {q: "Antacids containing aluminum hydroxide tend to cause:", o: ["Diarrhea", "Constipation", "Hypertension", "Hypokalemia"], a: 1, r: "Aluminum side effect."},
+            {q: "Magnesium hydroxide antacids tend to cause:", o: ["Constipation", "Diarrhea", "Urinary retention", "Dry mouth"], a: 1, r: "Magnesium side effect."},
+            {q: "H2 receptor blockers reduce acid secretion by blocking:", o: ["Proton pump", "Histamine at H2 receptors", "Muscarinic receptors", "Gastrin receptors"], a: 1, r: "Block parietal cell histamine receptors."},
+            {q: "The chemoreceptor trigger zone (CTZ) is located in the:", o: ["Stomach", "Medulla", "Hypothalamus", "Cerebral cortex"], a: 1, r: "Area postrema in medulla."},
+            {q: "Scopolamine is effective for motion sickness because it blocks:", o: ["D2 receptors", "M1 muscarinic receptors", "5HT3 receptors", "H1 receptors"], a: 1, r: "Blocks input to the vomiting center from vestibular system."},
+            {q: "Ondansetron is particularly useful for:", o: ["Motion sickness", "Chemotherapy-induced nausea", "GERD", "Constipation"], a: 1, r: "Highly effective against chemotherapy/radiation nausea."},
+            {q: "Ulcerative colitis is limited to the:", o: ["Stomach", "Small intestine", "Colon", "Esophagus"], a: 2, r: "Inflammation starts in rectum and moves up continuously."},
+            {q: "Crohnʼs disease can affect:", o: ["Only the colon", "Any part of the GI tract", "Only the stomach", "Only the rectum"], a: 1, r: "Skip lesions, transmural inflammation can occur anywhere."},
+            {q: "Mesalamine is most useful in:", o: ["Crohnʼs disease", "Ulcerative colitis", "Peptic ulcers", "GERD"], a: 1, r: "Topical anti-inflammatory for colon."},
+            {q: "Bulk-forming laxatives like psyllium work by:", o: ["Irritating the colon", "Holding water in the stool", "Lubricating the stool", "Stimulating peristalsis"], a: 1, r: "Indigestible fiber absorbs water, increasing bulk."},
+            {q: "Osmotic laxatives like magnesium citrate work by:", o: ["Increasing stool bulk", "Drawing water into the intestine", "Softening stool", "Stimulating nerves"], a: 1, r: "Osmotic gradient pulls water."},
+            {q: "Loperamide is an anti-motility agent that acts on:", o: ["Opioid receptors in the bowel", "Serotonin receptors", "Alpha receptors", "Beta receptors"], a: 0, r: "Mu-opioid agonist in the gut."},
+            {q: "Oral rehydration salts (ORS) are used in diarrhea to:", o: ["Kill pathogens", "Replace fluid and electrolytes", "Reduce intestinal motility", "Absorb toxins"], a: 1, r: "Glucose-sodium cotransport enhances water absorption."},
+            {q: "Gram-positive bacteria retain:", o: ["Safranin", "Crystal violet/iodine", "Methylene blue", "Eosin"], a: 1, r: "Thick peptidoglycan layer retains stain."},
+            {q: "Gram-negative bacteria have an outer:", o: ["Peptidoglycan layer only", "Lipopolysaccharide layer", "Capsule only", "Flagella only"], a: 1, r: "Outer membrane with LPS (endotoxin)."},
+            {q: "Bacteriostatic antibiotics:", o: ["Kill bacteria directly", "Inhibit bacterial growth", "Destroy cell walls", "Inactivate toxins"], a: 1, r: "Static."},
+            {q: "Vancomycin inhibits:", o: ["Protein synthesis", "Cell wall synthesis", "DNA synthesis", "Folic acid synthesis"], a: 1, r: "Binds D-Ala-D-Ala terminus."},
+            {q: "Aminoglycosides are primarily:", o: ["Bacteriostatic", "Bactericidal", "Antiviral", "Antifungal"], a: 1, r: "Concentration-dependent killing."},
+            {q: "Chloramphenicol inhibits:", o: ["30S ribosomal subunit", "50S ribosomal subunit", "DNA gyrase", "RNA polymerase"], a: 1, r: "Inhibits peptidyl transferase."},
+            {q: "Macrolides like erythromycin bind to the:", o: ["30S subunit", "50S subunit", "Cell membrane", "DNA"], a: 1, r: "Blocks translocation."},
+            {q: "Fluoroquinolones like ciprofloxacin target:", o: ["Dihydrofolate reductase", "DNA gyrase and topoisomerase IV", "Beta-lactamase", "Peptidoglycan synthesis"], a: 1, r: "Target bacterial type II topoisomerases."},
+            {q: "Sulfonamides are structural analogs of:", o: ["PABA", "Dihydrofolic acid", "Tetrahydrofolic acid", "Glutamate"], a: 0, r: "Compete with PABA for folate synthesis."},
+            {q: "Trimethoprim-sulfamethoxazole combination is synergistic because they inhibit:", o: ["Same enzyme", "Sequential enzymes in folate pathway", "Different pathways", "Cell wall and protein synthesis"], a: 1, r: "Block two distinct steps in folate synthesis."}
+        ];
+
+        /* 
+        ========================================
+        STATE MANAGEMENT & LOGIC
+        ========================================
+        */
+        let state = {
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            userAnswers: [],
+            flags: new Set(),
+            mode: 'test', // 'test' or 'study'
+            startTime: null,
+            timerInterval: null,
+            settings: {
+                count: 10,
+                shuffleQ: true,
+                shuffleA: true,
+                sound: true
+            }
+        };
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // --- Audio Synthesis (No external files) ---
+        function playSound(type) {
+            if (!state.settings.sound) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            } else if (type === 'incorrect') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'click') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.05);
+            }
+        }
+
+        // --- Setup Functions ---
+        function setTheme(color, element, darkVariant) {
+            document.documentElement.style.setProperty('--primary', color);
+            document.documentElement.style.setProperty('--primary-dark', darkVariant);
+            document.querySelectorAll('.theme-dot').forEach(d => d.classList.remove('selected'));
+            element.classList.add('selected');
+            playSound('click');
+        }
+
+        function switchScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        // --- Quiz Logic ---
+        function startQuiz() {
+            playSound('click');
+            
+            // Get settings
+            const countVal = document.getElementById('questionCount').value;
+            state.settings.count = countVal === 'all' ? RAW_DATA.length : parseInt(countVal);
+            state.settings.shuffleQ = document.getElementById('shuffleCheck').checked;
+            state.settings.shuffleA = document.getElementById('shuffleAnsCheck').checked;
+            state.settings.sound = document.getElementById('soundCheck').checked;
+            state.mode = document.getElementById('quizMode').value;
+
+            // Prepare questions
+            let pool = [...RAW_DATA];
+            if (state.settings.shuffleQ) {
+                pool = pool.sort(() => Math.random() - 0.5);
+            }
+            // Limit questions based on selection
+            state.questions = pool.slice(0, Math.min(state.settings.count, pool.length));
+            
+            // Reset state
+            state.currentIndex = 0;
+            state.score = 0;
+            state.userAnswers = new Array(state.questions.length).fill(null);
+            state.flags.clear();
+            state.startTime = Date.now();
+
+            // UI Updates
+            switchScreen('quizScreen');
+            updateTimerDisplay();
+            state.timerInterval = setInterval(updateTimerDisplay, 1000);
+            renderQuestion();
+        }
+
+        function updateTimerDisplay() {
+            const delta = Math.floor((Date.now() - state.startTime) / 1000);
+            const m = Math.floor(delta / 60).toString().padStart(2, '0');
+            const s = (delta % 60).toString().padStart(2, '0');
+            document.getElementById('timerDisplay').innerText = `${m}:${s}`;
+        }
+
+        function renderQuestion() {
+            const q = state.questions[state.currentIndex];
+            
+            // Progress
+            const pct = ((state.currentIndex) / state.questions.length) * 100;
+            document.getElementById('progressBar').style.width = `${pct}%`;
+            document.getElementById('qCount').innerText = `Question ${state.currentIndex + 1}/${state.questions.length}`;
+            
+            // Text
+            document.getElementById('questionText').innerText = q.q;
+            
+            // Reset UI
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+            document.getElementById('rationaleBox').style.display = 'none';
+            document.getElementById('nextBtn').disabled = true;
+            document.getElementById('nextBtn').innerText = (state.currentIndex === state.questions.length - 1) ? "Finish Exam" : "Next Question";
+
+            // Flag button state
+            const flagBtn = document.getElementById('flagBtn');
+            if (state.flags.has(state.currentIndex)) {
+                flagBtn.classList.add('flagged');
+            } else {
+                flagBtn.classList.remove('flagged');
+            }
+
+            // Options - Prepare and Shuffle if needed
+            let options = q.o.map((text, idx) => ({text, idx, originalIdx: idx})); 
+            if (state.settings.shuffleA) {
+                options = options.sort(() => Math.random() - 0.5);
+            }
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                // Map letters A, B, C... based on shuffled order for display
+                const letter = String.fromCharCode(65 + options.indexOf(opt));
+                btn.innerText = `${letter}. ${opt.text}`;
+                btn.onclick = () => handleAnswer(opt.originalIdx, btn);
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleAnswer(selectedIndex, btnElement) {
+            if (state.userAnswers[state.currentIndex] !== null) return; 
+            
+            const q = state.questions[state.currentIndex];
+            state.userAnswers[state.currentIndex] = selectedIndex;
+
+            playSound('click');
+
+            // Visuals
+            const allBtns = document.querySelectorAll('.option-btn');
+            const correctBtn = Array.from(allBtns).find(b => {
+                // Find the button that matches the correct index
+                // We need to reconstruct the display logic slightly or just check the text
+                // Easier: re-iterate the options data to find which button holds the correct answer index
+                // But since we shuffled, we need to check the specific data property if we stored it.
+                // Simpler: Highlight clicked button.
+                return false; 
+            });
+
+            // Re-find correct button based on index logic
+            // We didn't store the original index on the DOM element easily. 
+            // Let's look at the logic:
+            // We have `q.a` (correct index).
+            // We have `selectedIndex` (what user clicked).
+            // We have shuffled options.
+            
+            // Let's identify the button representing the correct answer.
+            // We need to iterate the shuffled options we just rendered.
+            // Wait, simpler approach: iterate children of grid and match against internal data structure if possible, 
+            // OR just trust the visual logic.
+            
+            // Actually, let's just loop allBtns and check their text? No, risky.
+            // Let's attach data-idx to the button in renderQuestion?
+            // Too late. Let's infer.
+            
+            // Re-render logic for finding correct button:
+            // Since we shuffled `options` array in `renderQuestion`, we lost the direct mapping in DOM 
+            // unless we put it there.
+            // FIX: In renderQuestion, I will add `data-idx`.
+            // For now, let's just handle the clicked button.
+            
+            btnElement.style.borderColor = 'var(--primary)'; // Highlight selection
+
+            if (state.mode === 'study') {
+                // Immediate feedback
+                const isCorrect = (selectedIndex === q.a);
+                
+                if (isCorrect) {
+                    btnElement.classList.add('correct');
+                    state.score++;
+                    playSound('correct');
+                    triggerConfetti(btnElement.getBoundingClientRect().left + 50, btnElement.getBoundingClientRect().top + 20);
+                } else {
+                    btnElement.classList.add('incorrect');
+                    playSound('incorrect');
+                    // Find and highlight the correct one
+                    const correctBtnIndex = optionsArr => optionsArr.findIndex(o => o.originalIdx === q.a);
+                    // We need access to the shuffled array used to render.
+                    // Let's assume we can find it by text matching (imperfect but works here).
+                    const correctText = q.o[q.a];
+                    Array.from(allBtns).forEach(b => {
+                        if (b.innerText.includes(correctText)) b.classList.add('correct');
+                    });
+                }
+                
+                // Show rationale
+                const ratBox = document.getElementById('rationaleBox');
+                document.getElementById('rationaleText').innerText = q.r;
+                ratBox.style.display = 'block';
+
+                // Disable all
+                allBtns.forEach(b => b.classList.add('disabled'));
+                document.getElementById('nextBtn').disabled = false;
+
+            } else {
+                // Test Mode: No visual reveal other than selection highlight
+                allBtns.forEach(b => b.classList.add('disabled'));
+                document.getElementById('nextBtn').disabled = false;
+            }
+        }
+        
+        // Helper to track options for correct button highlighting in Study Mode
+        let currentOptionsMapping = [];
+        
+        // Modified renderQuestion to store mapping for logic usage
+        const originalRenderQuestion = renderQuestion;
+        renderQuestion = function() {
+            const q = state.questions[state.currentIndex];
+            const pct = ((state.currentIndex) / state.questions.length) * 100;
+            document.getElementById('progressBar').style.width = `${pct}%`;
+            document.getElementById('qCount').innerText = `Question ${state.currentIndex + 1}/${state.questions.length}`;
+            document.getElementById('questionText').innerText = q.q;
+            
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+            document.getElementById('rationaleBox').style.display = 'none';
+            document.getElementById('nextBtn').disabled = true;
+            document.getElementById('nextBtn').innerText = (state.currentIndex === state.questions.length - 1) ? "Finish Exam" : "Next Question";
+
+            const flagBtn = document.getElementById('flagBtn');
+            if (state.flags.has(state.currentIndex)) flagBtn.classList.add('flagged');
+            else flagBtn.classList.remove('flagged');
+
+            let options = q.o.map((text, idx) => ({text, idx, originalIdx: idx})); 
+            currentOptionsMapping = options; // Save for logic
+
+            if (state.settings.shuffleA) {
+                options = options.sort(() => Math.random() - 0.5);
+            }
+
+            options.forEach((opt, displayIndex) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                const letter = String.fromCharCode(65 + displayIndex);
+                btn.innerText = `${letter}. ${opt.text}`;
+                // Store original index in DOM for easier logic
+                btn.dataset.originalIdx = opt.originalIdx;
+                btn.onclick = function() { handleAnswer(opt.originalIdx, this); };
+                grid.appendChild(btn);
+            });
+        }
+
+        // Rewriting handleAnswer to use dataset
+        handleAnswer = function(selectedIndex, btnElement) {
+            if (state.userAnswers[state.currentIndex] !== null) return; 
+            const q = state.questions[state.currentIndex];
+            state.userAnswers[state.currentIndex] = selectedIndex;
+            playSound('click');
+            
+            const allBtns = document.querySelectorAll('.option-btn');
+
+            if (state.mode === 'study') {
+                const isCorrect = (selectedIndex === q.a);
+                if (isCorrect) {
+                    btnElement.classList.add('correct');
+                    state.score++;
+                    playSound('correct');
+                    triggerConfetti(btnElement.getBoundingClientRect().left + 50, btnElement.getBoundingClientRect().top + 20);
+                } else {
+                    btnElement.classList.add('incorrect');
+                    playSound('incorrect');
+                    // Highlight correct
+                    Array.from(allBtns).forEach(b => {
+                        if (parseInt(b.dataset.originalIdx) === q.a) b.classList.add('correct');
+                    });
+                }
+                
+                const ratBox = document.getElementById('rationaleBox');
+                document.getElementById('rationaleText').innerText = q.r;
+                ratBox.style.display = 'block';
+                allBtns.forEach(b => b.classList.add('disabled'));
+                document.getElementById('nextBtn').disabled = false;
+
+            } else {
+                // Test Mode
+                allBtns.forEach(b => b.classList.add('disabled'));
+                document.getElementById('nextBtn').disabled = false;
+            }
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            if (state.currentIndex < state.questions.length - 1) {
+                state.currentIndex++;
+                renderQuestion();
+            } else {
+                endQuiz();
+            }
+        }
+
+        function toggleFlag() {
+            playSound('click');
+            const btn = document.getElementById('flagBtn');
+            if (state.flags.has(state.currentIndex)) {
+                state.flags.delete(state.currentIndex);
+                btn.classList.remove('flagged');
+            } else {
+                state.flags.add(state.currentIndex);
+                btn.classList.add('flagged');
+            }
+        }
+
+        function endQuiz() {
+            clearInterval(state.timerInterval);
+            playSound('click');
+
+            // Calculate Score
+            if (state.mode === 'test') {
+                state.score = 0;
+                state.questions.forEach((q, i) => {
+                    if (state.userAnswers[i] === q.a) state.score++;
+                });
+            }
+
+            // Update Results UI
+            const pct = Math.round((state.score / state.questions.length) * 100);
+            document.getElementById('finalScore').innerText = `${pct}%`;
+            document.getElementById('correctCount').innerText = state.score;
+            document.getElementById('incorrectCount').innerText = state.questions.length - state.score;
+            document.getElementById('flaggedCount').innerText = state.flags.size;
+            document.getElementById('timeTaken').innerText = document.getElementById('timerDisplay').innerText;
+
+            switchScreen('resultsScreen');
+            if (pct >= 80) triggerConfetti(window.innerWidth/2, window.innerHeight/2);
+        }
+
+        function showReview() {
+            playSound('click');
+            switchScreen('reviewScreen');
+            renderReviewList();
+        }
+
+        function renderReviewList() {
+            const list = document.getElementById('reviewList');
+            const filter = document.getElementById('reviewFilter').value;
+            list.innerHTML = '';
+
+            state.questions.forEach((q, i) => {
+                const userAns = state.userAnswers[i];
+                const isCorrect = userAns === q.a;
+                const isFlagged = state.flags.has(i);
+
+                if (filter === 'incorrect' && isCorrect) return;
+                if (filter === 'flagged' && !isFlagged) return;
+
+                const item = document.createElement('div');
+                item.className = `review-item ${isCorrect ? 'correct' : 'incorrect'}`;
+                item.style.background = 'var(--card-bg)';
+                item.style.borderRadius = '8px';
+                item.style.padding = '15px';
+                item.style.marginBottom = '10px';
+                item.style.boxShadow = '0 2px 5px rgba(0,0,0,0.1)';
+
+                item.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-weight:bold; font-size:0.9rem;">
+                        <span>Q${i+1}</span>
+                        ${isFlagged ? '<span style="color:#ffc107">🚩 Flagged</span>' : ''}
+                    </div>
+                    <div style="font-size:1rem; margin-bottom:8px;">${q.q}</div>
+                    <div style="font-size:0.9rem; line-height:1.4;">
+                        <span style="color:${isCorrect ? 'var(--correct)' : 'var(--incorrect)'}; font-weight:600;">
+                            Your Answer: ${userAns !== null ? 'Skipped' : q.o[userAns]}
+                        </span><br>
+                        <span style="color:var(--correct); font-weight:600;">
+                            Correct Answer: ${q.o[q.a]}
+                        </span>
+                    </div>
+                    <div style="margin-top:12px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.1); font-size:0.85rem; color:var(--text-muted); font-style:italic;">${q.r}</div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function resetQuiz() {
+            playSound('click');
+            switchScreen('setupScreen');
+        }
+
+        /* 
+        ========================================
+        VISUAL EFFECTS (CANVAS)
+        ========================================
+        */
+        
+        // Electrical Waves Background
+        const waveCanvas = document.getElementById('waveCanvas');
+        const wCtx = waveCanvas.getContext('2d');
+        let waves = [];
+
+        function resizeCanvas() {
+            waveCanvas.width = window.innerWidth;
+            waveCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Wave {
+            constructor(y, amplitude, speed, color) {
+                this.y = y;
+                this.amplitude = amplitude;
+                this.speed = speed;
+                this.color = color;
+                this.offset = Math.random() * 100;
+            }
+            draw(ctx, time) {
+                ctx.beginPath();
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                // ECG style line
+                ctx.moveTo(0, this.y);
+                for (let x = 0; x < waveCanvas.width; x+=5) {
+                    let y = this.y + Math.sin((x + time * this.speed + this.offset) * 0.01) * this.amplitude;
+                    // Add random jitter for "electricity"
+                    if (Math.random() > 0.98) y += (Math.random() - 0.5) * 30; 
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        // Initialize Waves
+        for (let i = 0; i < 5; i++) {
+            waves.push(new Wave(
+                waveCanvas.height / 2 + (Math.random() - 0.5) * 300,
+                30 + Math.random() * 20,
+                3 + Math.random() * 2,
+                getComputedStyle(document.documentElement).getPropertyValue('--primary')
+            ));
+        }
+
+        function animateWaves() {
+            wCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+            const time = Date.now();
+            waves.forEach(w => {
+                w.color = getComputedStyle(document.documentElement).getPropertyValue('--primary');
+                w.draw(wCtx, time);
+            });
+            requestAnimationFrame(animateWaves);
+        }
+        animateWaves();
+
+        // Confetti Logic
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let particles = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 12;
+                this.vy = (Math.random() - 1.5) * 12;
+                this.life = 100 + Math.random() * 50;
+                this.color = `hsl(${Math.random()*360}, 100%, 60%)`;
+                this.size = Math.random() * 6 + 2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.4; // Gravity
+                this.life--;
+            }
+            draw(ctx) {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life / 150;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+
+        function triggerConfetti(x, y) {
+            for(let i=0; i<40; i++) {
+                particles.push(new Particle(x, y));
+            }
+        }
+
+        function animateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            particles.forEach((p, index) => {
+                p.update();
+                p.draw(cCtx);
+                if (p.life <= 0) particles.splice(index, 1);
+            });
+            requestAnimationFrame(animateConfetti);
+        }
+        animateConfetti();
+
+    </script>
+</body>
+</html>
